@@ -1,13 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb } from '@/db/DbProvider';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { getEvent, softDeleteEvent, updateEvent, type CatchPatch, type EventPatch, type EventRow } from '@/db/repos/events';
 import { deletePhotoRow, listPhotos, type PhotoRow } from '@/db/repos/photos';
 import { EVENT_KINDS, EVENT_LABELS, LIMITS, WATER_COLUMN_LABELS, type WaterColumn } from '@/domain/events';
 import { formatDay, formatDepth, formatLength, formatTime, formatWeight } from '@/domain/format';
 import { addPhoto, deletePhotoFile, photoUri, type PhotoSource } from '@/services/photos';
+import { chooseAction, confirmAction, notify } from '@/lib/dialog';
 import { useApp } from '@/state/app';
 import { useTheme } from '@/theme/useTheme';
 import { Badge } from '@/ui/Badge';
@@ -22,7 +23,7 @@ const QUICK_LENGTHS = [20, 30, 40, 50, 60, 70, 80, 90, 100];
 
 export default function CompleteEvent() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const db = useSQLiteContext();
+  const db = useDb();
   const t = useTheme();
   const species = useSpecies();
   const bump = useApp((s) => s.bump);
@@ -70,16 +71,16 @@ export default function CompleteEvent() {
       if (photoId && !ev.cover_photo_id) await save({}, { cover_photo_id: photoId });
       else await reload();
     } catch (e) {
-      Alert.alert('Photo', e instanceof Error ? e.message : String(e));
+      notify('Photo', e instanceof Error ? e.message : String(e));
     }
   };
 
   const onPhotoLongPress = (p: PhotoRow) => {
-    Alert.alert('Photo', undefined, [
-      { text: 'Photo principale', onPress: () => void save({}, { cover_photo_id: p.id }) },
+    chooseAction('Photo', [
+      { label: 'Photo principale', onPress: () => void save({}, { cover_photo_id: p.id }) },
       {
-        text: 'Supprimer',
-        style: 'destructive',
+        label: 'Supprimer',
+        destructive: true,
         onPress: async () => {
           await deletePhotoRow(db, p.id);
           deletePhotoFile(p.uri);
@@ -87,23 +88,15 @@ export default function CompleteEvent() {
           await reload();
         },
       },
-      { text: 'Annuler', style: 'cancel' },
     ]);
   };
 
   const onDelete = () => {
-    Alert.alert('Supprimer cet événement ?', 'Il disparaîtra du carnet et des stats.', [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: async () => {
-          await softDeleteEvent(db, ev.id);
-          bump();
-          router.back();
-        },
-      },
-    ]);
+    confirmAction('Supprimer cet événement ?', 'Il disparaîtra du carnet et des stats.', 'Supprimer', async () => {
+      await softDeleteEvent(db, ev.id);
+      bump();
+      router.back();
+    });
   };
 
   return (

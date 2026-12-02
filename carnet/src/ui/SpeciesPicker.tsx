@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb } from '@/db/DbProvider';
 
 import { listSpecies, type Species } from '@/db/repos/species';
 import { useTheme } from '@/theme/useTheme';
@@ -11,7 +11,7 @@ import { Chip } from './Chip';
 import { Txt } from './Txt';
 
 export function useSpecies(): Species[] {
-  const db = useSQLiteContext();
+  const db = useDb();
   const [list, setList] = useState<Species[]>([]);
   useEffect(() => {
     listSpecies(db).then(setList).catch(() => setList([]));

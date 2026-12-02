@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb } from '@/db/DbProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,7 +17,7 @@ import { Txt } from '@/ui/Txt';
 type Filter = 'all' | 'review' | 'catches';
 
 export default function Journal() {
-  const db = useSQLiteContext();
+  const db = useDb();
   const t = useTheme();
   const params = useLocalSearchParams<{ filtre?: string }>();
   const dataVersion = useApp((s) => s.dataVersion);

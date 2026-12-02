@@ -37,3 +37,9 @@ L'ordinateur et l'iPhone doivent être sur le **même Wi-Fi**. Sinon : `npm run 
 - `src/db/` : SQLite, migrations versionnées, accès aux données
 - `src/services/` : GPS, photos, sauvegarde
 - `src/ui/`, `src/theme/` : composants terrain et thèmes
+
+## Aperçu navigateur (sans ordinateur ni Expo Go)
+
+`npm run preview:web` produit `dist-web/carnet-apercu.html`, un fichier unique et autonome.
+La base SQLite tourne en WebAssembly (sql.js) et se sauvegarde dans le navigateur.
+Dans cet aperçu, il n'y a ni vibration, ni GPS fiable, ni export : il sert seulement à juger les écrans.

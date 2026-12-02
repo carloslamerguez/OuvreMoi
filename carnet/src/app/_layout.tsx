@@ -1,21 +1,21 @@
 import { Stack } from 'expo-router/stack';
-import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { migrate } from '@/db/migrate';
+import { DbProvider, useDb } from '@/db/DbProvider';
 import { getSetting } from '@/db/repos/settings';
 import { ensureLocationPermission } from '@/services/location';
 import { useApp } from '@/state/app';
 import type { ThemeName } from '@/theme/themes';
 import { useTheme } from '@/theme/useTheme';
+import { DialogHost } from '@/ui/DialogHost';
 import { ToastProvider } from '@/ui/Toast';
 
 /** Charge les réglages persistés dans le store avant d'afficher l'appli. */
 function Boot({ children }: { children: ReactNode }) {
-  const db = useSQLiteContext();
+  const db = useDb();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     (async () => {
@@ -54,17 +54,14 @@ function ThemedStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <SQLiteProvider
-        databaseName="carnet.db"
-        onInit={migrate}
-        useSuspense={false}
-      >
+      <DbProvider>
         <Boot>
           <ToastProvider>
             <ThemedStack />
+            <DialogHost />
           </ToastProvider>
         </Boot>
-      </SQLiteProvider>
+      </DbProvider>
     </SafeAreaProvider>
   );
 }

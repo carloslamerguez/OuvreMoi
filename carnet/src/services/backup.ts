@@ -6,10 +6,8 @@ import { SCHEMA_VERSION } from '@/db/migrations';
 import { buildBackup, type Row } from '@/domain/backup';
 import { fileStamp } from '@/domain/format';
 
-const TABLES = [
-  'species', 'settings', 'trips', 'stations', 'spots', 'spot_rules', 'photos', 'lures', 'rigs',
-  'conditions', 'sessions', 'lure_changes', 'track_points', 'events', 'catches', 'jobs',
-] as const;
+import { BACKUP_TABLES as TABLES } from './backupTables';
+
 
 /** Export JSON complet de la base (sans les fichiers photo), puis feuille de partage iOS. */
 export async function exportJson(db: SQLiteDatabase): Promise<{ file: string; counts: Record<string, number> }> {

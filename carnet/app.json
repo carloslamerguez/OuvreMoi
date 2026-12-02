@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Carnet de pêche",
+    "name": "Carnet de p\u00eache",
     "slug": "carnet-peche",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "fr.carnetpeche.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "La position de chaque prise est enregistrée dans ton carnet, sur ton téléphone uniquement.",
+        "NSLocationWhenInUseUsageDescription": "La position de chaque prise est enregistr\u00e9e dans ton carnet, sur ton t\u00e9l\u00e9phone uniquement.",
         "NSCameraUsageDescription": "Photographier tes prises et tes leurres.",
         "NSPhotoLibraryUsageDescription": "Ajouter des photos de prises depuis ta pellicule."
       }
@@ -25,17 +25,24 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
     },
     "scheme": "carnet",
     "backgroundColor": "#0B0F14",
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false
+        }
+      ],
       "expo-sqlite",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "La position de chaque prise est enregistrée dans ton carnet, sur ton téléphone uniquement."
+          "locationWhenInUsePermission": "La position de chaque prise est enregistr\u00e9e dans ton carnet, sur ton t\u00e9l\u00e9phone uniquement."
         }
       ],
       [

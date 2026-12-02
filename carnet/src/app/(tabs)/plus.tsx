@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb } from '@/db/DbProvider';
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { setSetting } from '@/db/repos/settings';
 import { exportJson } from '@/services/backup';
+import { notify } from '@/lib/dialog';
 import { useApp } from '@/state/app';
 import { THEMES, type ThemeName } from '@/theme/themes';
 import { BigButton } from '@/ui/BigButton';
@@ -13,7 +13,7 @@ import { Row, Screen, Section } from '@/ui/Screen';
 import { Txt } from '@/ui/Txt';
 
 export default function Plus() {
-  const db = useSQLiteContext();
+  const db = useDb();
   const { theme, setTheme } = useApp();
   const [busy, setBusy] = useState(false);
 
@@ -27,9 +27,9 @@ export default function Plus() {
     try {
       const { counts } = await exportJson(db);
       const n = (counts.events ?? 0) + (counts.sessions ?? 0);
-      if (n === 0) Alert.alert('Export', 'Le carnet est encore vide, mais le fichier a bien été créé.');
+      if (n === 0) notify('Export', 'Le carnet est encore vide, mais le fichier a bien été créé.');
     } catch (e) {
-      Alert.alert('Export impossible', e instanceof Error ? e.message : String(e));
+      notify('Export impossible', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }

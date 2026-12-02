@@ -1,13 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDb } from '@/db/DbProvider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { countNeedsReview, hardDeleteEvent, todayCounts } from '@/db/repos/events';
 import { setSetting } from '@/db/repos/settings';
 import { EVENT_LABELS, type EventKind } from '@/domain/events';
 import { formatDay, formatTime } from '@/domain/format';
 import { recordQuickEvent } from '@/services/quickEvent';
+import { notify } from '@/lib/dialog';
 import { useApp } from '@/state/app';
 import { TOUCH_LARGE } from '@/theme/themes';
 import { useTheme } from '@/theme/useTheme';
@@ -31,7 +32,7 @@ function useClock(): Date {
 }
 
 export default function Home() {
-  const db = useSQLiteContext();
+  const db = useDb();
   const t = useTheme();
   const toast = useToast();
   const now = useClock();
@@ -79,7 +80,7 @@ export default function Home() {
         ],
       });
     } catch (e) {
-      Alert.alert('Enregistrement impossible', e instanceof Error ? e.message : String(e));
+      notify('Enregistrement impossible', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -99,6 +100,11 @@ export default function Home() {
           Aujourd’hui : {counts.catch} prise{counts.catch > 1 ? 's' : ''} · {counts.strike} touche{counts.strike > 1 ? 's' : ''} ·{' '}
           {counts.follow} suivi{counts.follow > 1 ? 's' : ''} · {counts.lost} décroché{counts.lost > 1 ? 's' : ''}
         </Txt>
+        {Platform.OS === 'web' ? (
+          <View style={{ marginTop: 6 }}>
+            <Badge label="Aperçu navigateur · sans vibration" tone="dim" />
+          </View>
+        ) : null}
         {toReview > 0 ? (
           <Pressable onPress={() => router.push('/journal?filtre=review')} hitSlop={8} style={{ marginTop: 6 }}>
             <Badge label={`${toReview} à compléter ▸`} />

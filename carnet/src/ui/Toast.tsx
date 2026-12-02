@@ -21,7 +21,10 @@ interface ToastOptions {
 const Ctx = createContext<(o: ToastOptions) => void>(() => {});
 export const useToast = () => useContext(Ctx);
 
-/** Bandeau d'action en bas d'écran, au-dessus de la barre d'onglets (zone du pouce). */
+/**
+ * Bandeau d'action en HAUT d'écran : la zone du haut est libre sur l'accueil,
+ * alors qu'en bas il masquerait Touche / Suivi / Décroché pendant le délai d'annulation.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<(ToastOptions & { key: number }) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toast ? (
         <View
           pointerEvents="box-none"
-          style={[styles.wrap, { bottom: insets.bottom + 92 }]}
+          style={[styles.wrap, { top: insets.top + 8 }]}
         >
           <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.accent, borderWidth: Math.max(2, t.borderWidth) }]}>
             <Txt v="label" style={{ flex: 1 }} numberOfLines={2}>
