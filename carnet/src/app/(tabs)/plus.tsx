@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useDb } from '@/db/DbProvider';
 import { useState } from 'react';
 
@@ -39,6 +40,12 @@ export default function Plus() {
     <Screen scroll>
       <Txt v="xl">Plus</Txt>
 
+      <Section title="Mon matériel & mes lieux">
+        <BigButton label="🎣 Boîte à leurres" onPress={() => router.push('/leurres')} />
+        <BigButton label="📍 Mes spots" onPress={() => router.push('/spots')} />
+        <BigButton label="⏱ Sessions" onPress={() => router.push('/journal?filtre=sessions')} />
+      </Section>
+
       <Section title="Affichage">
         <Row wrap>
           {(Object.keys(THEMES) as ThemeName[]).map((k) => (
@@ -62,11 +69,11 @@ export default function Plus() {
       </Section>
 
       <Section title="Bientôt">
-        <Txt dim>Sessions · Conditions automatiques · Leurres · Spots & carte · Stats · Carte Instagram · Voyages</Txt>
+        <Txt dim>Météo & rivière automatiques (Open-Meteo, Hub’Eau) · Fenêtres favorables · Montages · Carte Instagram · Voyages · Import</Txt>
       </Section>
 
       <Txt v="small" dim style={{ textAlign: 'center' }}>
-        Carnet de pêche · v{Constants.expoConfig?.version ?? '?'} · étape 1
+        Carnet de pêche · v{Constants.expoConfig?.version ?? '?'} · étapes 1, 2, 4, 5
       </Txt>
     </Screen>
   );

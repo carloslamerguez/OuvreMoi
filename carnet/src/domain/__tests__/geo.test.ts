@@ -42,3 +42,25 @@ describe('isBetterFix', () => {
     expect(isBetterFix({ accM: 65 }, { accM: 10 })).toBe(true);
   });
 });
+
+import { DEFAULT_REGION, projectToBox, regionFor } from '../geo';
+
+describe('regionFor / projectToBox', () => {
+  it('région par défaut sans point', () => {
+    expect(regionFor([])).toBe(DEFAULT_REGION);
+  });
+  it('englobe les points avec marge, zoom minimal', () => {
+    const r = regionFor([
+      { lat: 48, lon: -1 },
+      { lat: 48.2, lon: -0.6 },
+    ]);
+    expect(r.latitude).toBeCloseTo(48.1);
+    expect(r.latitudeDelta).toBeCloseTo(0.3);
+    expect(regionFor([{ lat: 48, lon: 0 }]).latitudeDelta).toBe(0.01);
+  });
+  it('le centre se projette au centre, le nord en haut', () => {
+    const r = regionFor([{ lat: 48, lon: 0 }], { minDelta: 1 });
+    expect(projectToBox({ lat: 48, lon: 0 }, r, 300, 200)).toEqual({ x: 150, y: 100 });
+    expect(projectToBox({ lat: 48.2, lon: 0 }, r, 300, 200).y).toBeLessThan(100);
+  });
+});

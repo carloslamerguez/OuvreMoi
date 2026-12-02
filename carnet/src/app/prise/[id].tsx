@@ -3,7 +3,13 @@ import { useDb } from '@/db/DbProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { getEvent, softDeleteEvent, updateEvent, type CatchPatch, type EventPatch, type EventRow } from '@/db/repos/events';
+import { getConditions, setWaterTemp, type ConditionsRow } from '@/db/repos/conditions';
+import { eventLureLabel, getEvent, linkEvent, softDeleteEvent, updateEvent, type CatchPatch, type EventPatch, type EventRow } from '@/db/repos/events';
+import { listRules, type RuleRow } from '@/db/repos/rules';
+import { listSpots, type SpotRow } from '@/db/repos/spots';
+import { LIGHT_LABELS, MOON_EMOJI, MOON_LABELS, type Light, type MoonPhaseName } from '@/domain/astro';
+import { checkCatch } from '@/domain/rules';
+import { snapshotConditions } from '@/services/conditions';
 import { deletePhotoRow, listPhotos, type PhotoRow } from '@/db/repos/photos';
 import { EVENT_KINDS, EVENT_LABELS, LIMITS, WATER_COLUMN_LABELS, type WaterColumn } from '@/domain/events';
 import { formatDay, formatDepth, formatLength, formatTime, formatWeight } from '@/domain/format';
@@ -12,6 +18,8 @@ import { chooseAction, confirmAction, notify } from '@/lib/dialog';
 import { useApp } from '@/state/app';
 import { useTheme } from '@/theme/useTheme';
 import { Badge } from '@/ui/Badge';
+import { LurePickerModal } from '@/ui/LurePicker';
+import { PickRow } from '@/ui/QuickActions';
 import { BigButton } from '@/ui/BigButton';
 import { Chip } from '@/ui/Chip';
 import { Row, Screen, Section } from '@/ui/Screen';
@@ -31,6 +39,10 @@ export default function CompleteEvent() {
   const [ev, setEv] = useState<EventRow | null>(null);
   const [photos, setPhotos] = useState<PhotoRow[]>([]);
   const [notes, setNotes] = useState('');
+  const [cond, setCond] = useState<ConditionsRow | null>(null);
+  const [spots, setSpots] = useState<SpotRow[]>([]);
+  const [rules, setRules] = useState<RuleRow[]>([]);
+  const [lureOpen, setLureOpen] = useState(false);
 
   const reload = useCallback(async () => {
     if (!id) return;
@@ -39,6 +51,9 @@ export default function CompleteEvent() {
     if (row) {
       setNotes(row.notes ?? '');
       setPhotos(await listPhotos(db, 'catch', id));
+      setCond(row.conditions_id ? await getConditions(db, row.conditions_id) : null);
+      setSpots(await listSpots(db));
+      setRules(row.spot_id ? await listRules(db, row.spot_id) : []);
     }
   }, [db, id]);
 
@@ -64,6 +79,19 @@ export default function CompleteEvent() {
 
   const isCatch = ev.kind === 'catch';
   const when = new Date(ev.occurred_at);
+  const rule = rules.find((r) => r.species_id === ev.species_id) ?? rules.find((r) => r.species_id == null) ?? null;
+  const check = rule && isCatch ? checkCatch(rule, ev.length_cm, when) : null;
+
+  const onWaterTemp = async (v: number | null) => {
+    let cid = ev.conditions_id;
+    if (!cid) {
+      cid = await snapshotConditions(db, 'catch', ev.occurred_at, ev.lat != null && ev.lon != null ? { lat: ev.lat, lon: ev.lon } : null);
+      await linkEvent(db, ev.id, { conditionsId: cid });
+    }
+    await setWaterTemp(db, cid, v);
+    bump();
+    await reload();
+  };
 
   const onPhoto = async (source: PhotoSource) => {
     try {
@@ -141,6 +169,28 @@ export default function CompleteEvent() {
               setCurrentSpecies(sid);
             }}
           />
+        </Section>
+
+        <Section title="Leurre">
+          <PickRow label="Leurre" value={eventLureLabel(ev) ?? 'Aucun'} onPress={() => setLureOpen(true)} />
+        </Section>
+
+        <Section title="Spot">
+          <Row wrap>
+            <Chip label="Aucun" selected={!ev.spot_id} onPress={() => void save({ spot_id: null })} />
+            {spots
+              .filter((sp, i) => i < 6 || sp.id === ev.spot_id)
+              .map((sp) => (
+                <Chip key={sp.id} label={sp.name} selected={ev.spot_id === sp.id} onPress={() => void save({ spot_id: sp.id })} />
+              ))}
+          </Row>
+          {check && (check.undersize || check.oversize || check.closedSeason) ? (
+            <Txt color={t.warn}>
+              ⚠︎ {[check.undersize ? `sous la maille (${rule?.min_size_cm} cm)` : null, check.oversize ? `au-dessus de la taille max (${rule?.max_size_cm} cm)` : null, check.closedSeason ? 'période de fermeture' : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </Txt>
+          ) : null}
         </Section>
 
         {isCatch ? (
@@ -240,6 +290,34 @@ export default function CompleteEvent() {
           </>
         ) : null}
 
+        <Section title="Conditions">
+          {cond && cond.astro_status === 'computed' ? (
+            <Txt>
+              {cond.moon_phase_name ? `${MOON_EMOJI[cond.moon_phase_name as MoonPhaseName]} ${MOON_LABELS[cond.moon_phase_name as MoonPhaseName]} ${Math.round((cond.moon_illum ?? 0) * 100)} %` : ''}
+              {cond.light ? ` · ${LIGHT_LABELS[cond.light as Light]}` : ''}
+              {cond.solunar === 'major' ? ' · solunaire majeure' : cond.solunar === 'minor' ? ' · solunaire mineure' : ''}
+            </Txt>
+          ) : (
+            <Txt dim>Soleil & lune : pas de position au moment de la prise.</Txt>
+          )}
+          <Txt v="small" dim>
+            ☾ calculé sur le téléphone · Météo ○ en attente · Rivière ○ en attente (prochaine étape)
+          </Txt>
+          <Txt v="small" dim>
+            Température de l’eau (saisie)
+          </Txt>
+          <Stepper
+            value={cond?.water_temp_c ?? null}
+            onChange={(v) => void onWaterTemp(v)}
+            step={0.5}
+            bigStep={2}
+            min={0}
+            max={35}
+            start={12}
+            format={(v) => (v == null ? '—' : `${String(v).replace('.', ',')} °C`)}
+          />
+        </Section>
+
         <Section title="Notes">
           <TextInput
             value={notes}
@@ -254,10 +332,8 @@ export default function CompleteEvent() {
             ]}
           />
         </Section>
-        <Txt v="small" dim>
-          Leurre, conditions et spot arriveront aux étapes 3 à 5.
-        </Txt>
       </Screen>
+      <LurePickerModal visible={lureOpen} selected={ev.lure_id} onSelect={(lid) => void save({ lure_id: lid })} onClose={() => setLureOpen(false)} />
     </>
   );
 }

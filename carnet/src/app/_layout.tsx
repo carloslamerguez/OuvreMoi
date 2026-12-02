@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DbProvider, useDb } from '@/db/DbProvider';
 import { getSetting } from '@/db/repos/settings';
 import { ensureLocationPermission } from '@/services/location';
+import { restoreSessionState } from '@/services/session';
 import { useApp } from '@/state/app';
 import type { ThemeName } from '@/theme/themes';
 import { useTheme } from '@/theme/useTheme';
@@ -21,7 +22,9 @@ function Boot({ children }: { children: ReactNode }) {
     (async () => {
       const theme = await getSetting<ThemeName>(db, 'theme', 'dark');
       const species = await getSetting<string | null>(db, 'current_species_id', 'pike');
-      useApp.setState({ theme, currentSpeciesId: species });
+      const lure = await getSetting<string | null>(db, 'active_lure_id', null);
+      useApp.setState({ theme, currentSpeciesId: species, activeLureId: lure });
+      await restoreSessionState(db).catch(() => {});
       setReady(true);
       void ensureLocationPermission();
     })();
@@ -46,6 +49,13 @@ function ThemedStack() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="prise/[id]" options={{ title: 'Compléter', presentation: 'modal' }} />
+        <Stack.Screen name="session/nouvelle" options={{ title: 'Nouvelle session', presentation: 'modal' }} />
+        <Stack.Screen name="session/live" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="session/[id]" options={{ title: 'Bilan de session' }} />
+        <Stack.Screen name="leurres/index" options={{ title: 'Boîte à leurres' }} />
+        <Stack.Screen name="leurres/[id]" options={{ title: 'Leurre' }} />
+        <Stack.Screen name="spots/index" options={{ title: 'Mes spots' }} />
+        <Stack.Screen name="spots/[id]" options={{ title: 'Spot' }} />
       </Stack>
     </>
   );

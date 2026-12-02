@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { needsReview, type EventKind, type LocStatus, type WaterColumn } from '@/domain/events';
+import { lureLabel, type LureType } from '@/domain/lures';
 import { deviceTimeZone, newId } from '@/lib/id';
 
 export interface Fix {
@@ -23,6 +24,7 @@ export interface EventRow {
   loc_status: LocStatus;
   species_id: string | null;
   lure_id: string | null;
+  conditions_id: string | null;
   notes: string | null;
   // champs de catches (NULL si kind != 'catch')
   length_cm: number | null;
@@ -36,19 +38,31 @@ export interface EventRow {
   // jointures
   species_name: string | null;
   cover_uri: string | null;
+  spot_name: string | null;
+  lure_type: LureType | null;
+  lure_brand: string | null;
+  lure_model: string | null;
+  lure_color: string | null;
+  lure_length: number | null;
+  lure_weight: number | null;
 }
 
 const SELECT_EVENT = `
   SELECT e.id, e.kind, e.occurred_at, e.tz, e.session_id, e.spot_id, e.lat, e.lon, e.acc_m, e.loc_status,
-         e.species_id, e.lure_id, e.notes,
+         e.species_id, e.lure_id, e.conditions_id, e.notes,
          c.length_cm, c.weight_g, c.released, c.depth_m, c.water_column, c.needs_review, c.marked_complete,
          c.cover_photo_id,
          s.name_fr AS species_name,
-         p.uri AS cover_uri
+         p.uri AS cover_uri,
+         sp.name AS spot_name,
+         l.type AS lure_type, l.brand AS lure_brand, l.model AS lure_model, l.color AS lure_color,
+         l.length_cm AS lure_length, l.weight_g AS lure_weight
   FROM events e
   LEFT JOIN catches c ON c.event_id = e.id
   LEFT JOIN species s ON s.id = e.species_id
   LEFT JOIN photos p ON p.id = c.cover_photo_id
+  LEFT JOIN spots sp ON sp.id = e.spot_id
+  LEFT JOIN lures l ON l.id = e.lure_id
 `;
 
 export interface QuickEventInput {
@@ -58,6 +72,7 @@ export interface QuickEventInput {
   speciesId: string | null;
   lureId: string | null;
   sessionId: string | null;
+  spotId: string | null;
 }
 
 /** Écriture instantanée d'un événement (et de sa fiche prise). Une seule transaction. */
@@ -66,14 +81,15 @@ export async function insertQuickEvent(db: SQLiteDatabase, input: QuickEventInpu
   const now = Date.now();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      `INSERT INTO events (id, kind, occurred_at, tz, session_id, lat, lon, acc_m, loc_status,
+      `INSERT INTO events (id, kind, occurred_at, tz, session_id, spot_id, lat, lon, acc_m, loc_status,
                            species_id, lure_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.kind,
       input.at,
       deviceTimeZone(),
       input.sessionId,
+      input.spotId,
       input.fix?.lat ?? null,
       input.fix?.lon ?? null,
       input.fix?.accM ?? null,
@@ -108,13 +124,49 @@ export function getEvent(db: SQLiteDatabase, id: string): Promise<EventRow | nul
 
 export function listEvents(
   db: SQLiteDatabase,
-  { onlyNeedsReview = false, limit = 500 }: { onlyNeedsReview?: boolean; limit?: number } = {},
+  {
+    onlyNeedsReview = false,
+    sessionId,
+    limit = 500,
+  }: { onlyNeedsReview?: boolean; sessionId?: string; limit?: number } = {},
 ): Promise<EventRow[]> {
-  const where = onlyNeedsReview ? 'AND c.needs_review = 1' : '';
+  const where: string[] = ['e.deleted_at IS NULL'];
+  const params: (string | number)[] = [];
+  if (onlyNeedsReview) where.push('c.needs_review = 1');
+  if (sessionId) {
+    where.push('e.session_id = ?');
+    params.push(sessionId);
+  }
   return db.getAllAsync<EventRow>(
-    `${SELECT_EVENT} WHERE e.deleted_at IS NULL ${where} ORDER BY e.occurred_at DESC LIMIT ?`,
+    `${SELECT_EVENT} WHERE ${where.join(' AND ')} ORDER BY e.occurred_at DESC LIMIT ?`,
+    ...params,
     limit,
   );
+}
+
+/** Événements géolocalisés (pour la carte). */
+export function listMappedEvents(db: SQLiteDatabase): Promise<EventRow[]> {
+  return db.getAllAsync<EventRow>(
+    `${SELECT_EVENT} WHERE e.deleted_at IS NULL AND e.kind = 'catch' AND e.lat IS NOT NULL ORDER BY e.occurred_at DESC LIMIT 2000`,
+  );
+}
+
+/** Libellé du leurre d'un événement, ou null. */
+export function eventLureLabel(e: EventRow): string | null {
+  if (!e.lure_id || !e.lure_type) return null;
+  return lureLabel({
+    type: e.lure_type,
+    brand: e.lure_brand,
+    model: e.lure_model,
+    color: e.lure_color,
+    length_cm: e.lure_length,
+    weight_g: e.lure_weight,
+  });
+}
+
+export async function linkEvent(db: SQLiteDatabase, id: string, links: { spotId?: string | null; conditionsId?: string | null }): Promise<void> {
+  if (links.spotId !== undefined) await db.runAsync('UPDATE events SET spot_id = ? WHERE id = ?', links.spotId, id);
+  if (links.conditionsId !== undefined) await db.runAsync('UPDATE events SET conditions_id = ? WHERE id = ?', links.conditionsId, id);
 }
 
 export async function countNeedsReview(db: SQLiteDatabase): Promise<number> {
@@ -138,6 +190,8 @@ export async function todayCounts(db: SQLiteDatabase, since: number): Promise<Re
 export interface EventPatch {
   kind?: EventKind;
   species_id?: string | null;
+  lure_id?: string | null;
+  spot_id?: string | null;
   notes?: string | null;
 }
 
@@ -151,7 +205,7 @@ export interface CatchPatch {
   cover_photo_id?: string | null;
 }
 
-const EVENT_COLS = ['kind', 'species_id', 'notes'] as const;
+const EVENT_COLS = ['kind', 'species_id', 'lure_id', 'spot_id', 'notes'] as const;
 const CATCH_COLS = ['length_cm', 'weight_g', 'released', 'depth_m', 'water_column', 'marked_complete', 'cover_photo_id'] as const;
 
 /** Met à jour un événement + sa fiche prise, puis recalcule le badge « à compléter ». */

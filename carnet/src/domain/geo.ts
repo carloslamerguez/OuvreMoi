@@ -38,3 +38,43 @@ export function isBetterFix(
   if (next.accM == null) return false;
   return next.accM < current.accM;
 }
+
+export interface Region {
+  latitude: number;
+  longitude: number;
+  latitudeDelta: number;
+  longitudeDelta: number;
+}
+
+/** France métropolitaine entière, quand il n'y a encore rien à montrer. */
+export const DEFAULT_REGION: Region = { latitude: 46.6, longitude: 2.4, latitudeDelta: 9, longitudeDelta: 9 };
+
+/** Cadre englobant des points, avec une marge et un zoom minimal (~1 km). */
+export function regionFor(points: readonly LatLon[], { padding = 0.25, minDelta = 0.01 } = {}): Region {
+  if (!points.length) return DEFAULT_REGION;
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (const p of points) {
+    minLat = Math.min(minLat, p.lat);
+    maxLat = Math.max(maxLat, p.lat);
+    minLon = Math.min(minLon, p.lon);
+    maxLon = Math.max(maxLon, p.lon);
+  }
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLon + maxLon) / 2,
+    latitudeDelta: Math.max(minDelta, (maxLat - minLat) * (1 + 2 * padding)),
+    longitudeDelta: Math.max(minDelta, (maxLon - minLon) * (1 + 2 * padding)),
+  };
+}
+
+/** Projection simple (équirectangulaire corrigée de la latitude) d'un point dans une boîte w×h. */
+export function projectToBox(p: LatLon, r: Region, w: number, h: number): { x: number; y: number } {
+  const k = Math.cos((r.latitude * Math.PI) / 180);
+  const spanX = r.longitudeDelta * k;
+  const spanY = r.latitudeDelta;
+  const scale = Math.min(w / spanX, h / spanY);
+  return {
+    x: w / 2 + (p.lon - r.longitude) * k * scale,
+    y: h / 2 - (p.lat - r.latitude) * scale,
+  };
+}

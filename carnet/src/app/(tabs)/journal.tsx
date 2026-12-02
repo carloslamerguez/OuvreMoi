@@ -1,11 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/DbProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { FlatList, Image, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { listEvents, type EventRow } from '@/db/repos/events';
+import { eventLureLabel, listEvents, type EventRow } from '@/db/repos/events';
+import { listSessions, type SessionRow } from '@/db/repos/sessions';
 import { EVENT_LABELS } from '@/domain/events';
+import { formatDuration, TECHNIQUE_LABELS } from '@/domain/session';
 import { dayKey, formatDay, formatLength, formatTime } from '@/domain/format';
 import { photoUri } from '@/services/photos';
 import { useApp } from '@/state/app';
@@ -14,7 +16,7 @@ import { Badge } from '@/ui/Badge';
 import { Chip } from '@/ui/Chip';
 import { Txt } from '@/ui/Txt';
 
-type Filter = 'all' | 'review' | 'catches';
+type Filter = 'all' | 'review' | 'catches' | 'sessions';
 
 export default function Journal() {
   const db = useDb();
@@ -23,12 +25,18 @@ export default function Journal() {
   const dataVersion = useApp((s) => s.dataVersion);
   const [filter, setFilter] = useState<Filter>('all');
   const [rows, setRows] = useState<EventRow[]>([]);
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
 
   useEffect(() => {
     if (params.filtre === 'review') setFilter('review');
+    if (params.filtre === 'sessions') setFilter('sessions');
   }, [params.filtre]);
 
   const load = useCallback(() => {
+    if (filter === 'sessions') {
+      listSessions(db).then(setSessions).catch(() => setSessions([]));
+      return;
+    }
     listEvents(db, { onlyNeedsReview: filter === 'review' })
       .then((r) => setRows(filter === 'catches' ? r.filter((e) => e.kind === 'catch') : r))
       .catch(() => setRows([]));
@@ -54,8 +62,12 @@ export default function Journal() {
       <View style={styles.filters}>
         <Chip label="Tout" selected={filter === 'all'} onPress={() => setFilter('all')} />
         <Chip label="Prises" selected={filter === 'catches'} onPress={() => setFilter('catches')} />
-        <Chip label="À compléter" selected={filter === 'review'} onPress={() => setFilter('review')} />
+        <Chip label="Sessions" selected={filter === 'sessions'} onPress={() => setFilter('sessions')} />
+        <Chip label="À compl." selected={filter === 'review'} onPress={() => setFilter('review')} />
       </View>
+      {filter === 'sessions' ? (
+        <SessionList sessions={sessions} />
+      ) : (
       <SectionList
         sections={sections}
         keyExtractor={(r) => r.id}
@@ -75,7 +87,44 @@ export default function Journal() {
         }
         renderItem={({ item }) => <EventItem row={item} />}
       />
+      )}
     </SafeAreaView>
+  );
+}
+
+function SessionList({ sessions }: { sessions: SessionRow[] }) {
+  const t = useTheme();
+  return (
+    <FlatList
+      data={sessions}
+      keyExtractor={(s) => s.id}
+      contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 8 }}
+      ListEmptyComponent={
+        <Txt dim style={{ textAlign: 'center', marginTop: 48 }}>
+          Aucune session. Démarre-en une depuis l’accueil.
+        </Txt>
+      }
+      renderItem={({ item: s }) => (
+        <Pressable
+          onPress={() => router.push(s.ended_at ? `/session/${s.id}` : '/session/live')}
+          style={({ pressed }) => [styles.item, { backgroundColor: t.surface, borderColor: t.border, borderWidth: t.borderWidth }, pressed && { opacity: 0.7 }]}
+        >
+          <View style={{ flex: 1, gap: 4 }}>
+            <Txt v="label">
+              {formatDay(new Date(s.started_at))} · {formatTime(new Date(s.started_at))}
+              {s.ended_at ? '' : ' · en cours'}
+            </Txt>
+            <Txt v="small" dim>
+              {s.is_quick ? 'Éclair' : TECHNIQUE_LABELS[s.technique]}
+              {s.spot_name ? ` · ${s.spot_name}` : ''} · {formatDuration((s.ended_at ?? Date.now()) - s.started_at)} · {s.catches} 🐟 · {s.strikes} ⚡
+            </Txt>
+          </View>
+          <Txt dim v="title">
+            ›
+          </Txt>
+        </Pressable>
+      )}
+    />
   );
 }
 
@@ -88,6 +137,8 @@ function EventItem({ row }: { row: EventRow }) {
     isCatch && row.length_cm != null ? formatLength(row.length_cm) : null,
     !isCatch && row.species_name ? row.species_name : null,
     isCatch && row.released != null ? (row.released ? 'relâché' : 'gardé') : null,
+    eventLureLabel(row),
+    row.spot_name,
     row.loc_status === 'none' ? 'sans GPS' : null,
   ].filter(Boolean);
   return (
