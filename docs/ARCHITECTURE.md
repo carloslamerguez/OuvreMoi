@@ -73,7 +73,7 @@ Le dépôt contient déjà `Ouvre_moi.html`, sans rapport avec l'appli : je n'y 
 
 ```
 carnet/
-├─ app/                          # expo-router
+├─ src/app/                      # expo-router (routes)
 │  ├─ _layout.tsx                # providers : DB, thème, jobs, toasts
 │  ├─ (tabs)/
 │  │  ├─ _layout.tsx             # barre d'onglets en bas
@@ -305,6 +305,7 @@ CREATE TABLE catches (
   bottom_depth_m REAL,                 -- fond (sondeur), optionnel
   water_column TEXT CHECK (water_column IN ('bottom','midwater','surface')),  -- posé / pleine eau
   needs_review INTEGER NOT NULL DEFAULT 1,  -- badge « à compléter »
+  marked_complete INTEGER NOT NULL DEFAULT 0, -- validée sans taille (« pas mesuré »)
   cover_photo_id TEXT REFERENCES photos(id)
 );
 CREATE INDEX idx_catches_length ON catches(length_cm);

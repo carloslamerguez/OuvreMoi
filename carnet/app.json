@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Carnet de pêche",
+    "slug": "carnet-peche",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "fr.carnetpeche.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "La position de chaque prise est enregistrée dans ton carnet, sur ton téléphone uniquement.",
+        "NSCameraUsageDescription": "Photographier tes prises et tes leurres.",
+        "NSPhotoLibraryUsageDescription": "Ajouter des photos de prises depuis ta pellicule."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "carnet",
+    "backgroundColor": "#0B0F14",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "La position de chaque prise est enregistrée dans ton carnet, sur ton téléphone uniquement."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Photographier tes prises et tes leurres.",
+          "photosPermission": "Ajouter des photos de prises depuis ta pellicule.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
